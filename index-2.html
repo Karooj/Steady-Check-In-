@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steady check-in</title>
+<meta name="claude:search" content="A private daily mood check-in and journal web app. Tap how you feel from 1 to 5, read a short positive quote, optionally write a private note, and watch a glowing flame streak counter grow each day you come back. Past entries are listed and can be deleted. Looks like a calm habit tracker or streak app in soft indigo tones with an orange flame. Everything stays in the browser on the device.">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&family=Young+Serif&display=swap" rel="stylesheet">
+<style>
+/* Plan: a calm dusk palette. The flame streak is the one bold thing; the card around it stays quiet. */
+:root{
+  --bg:#eef0fb; --card:#ffffff; --ink:#25234a; --muted:#5d5b85; --line:#d3d7ee;
+  --accent:#5b4bdb; --flame:#ff8a3d; --flame-hi:#ffc247;
+  --display:'Young Serif',Georgia,serif; --body:'Figtree',system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#14132b;--card:#1e1d3d;--ink:#f0efff;--muted:#aaa8d8;--line:#37366b;--accent:#a99dff;color-scheme:dark}
+}
+:root[data-theme="dark"]{--bg:#14132b;--card:#1e1d3d;--ink:#f0efff;--muted:#aaa8d8;--line:#37366b;--accent:#a99dff;color-scheme:dark}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 17px/1.5 var(--body);min-height:100vh}
+main{max-width:440px;margin:0 auto;padding:22px 16px 40px;display:flex;flex-direction:column;gap:22px}
+.top{display:flex;justify-content:space-between;align-items:center}
+.brand{font:400 22px var(--display)}
+.best{font-size:14px;font-weight:500;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 12px;background:var(--card)}
+.hero{display:flex;flex-direction:column;gap:2px;padding:4px 2px}
+.streak-row{display:flex;align-items:flex-end;gap:14px}
+.flame-wrap{width:64px;height:80px;flex:none;filter:drop-shadow(0 8px 18px rgba(255,138,61,.5));transition:filter .4s,opacity .4s}
+.flame-wrap.off{filter:grayscale(1);opacity:.35}
+.flame-wrap.pop{animation:pop .7s cubic-bezier(.2,1.5,.4,1)}
+@keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+.flame{width:100%;height:100%;display:block}
+.count{font:400 96px/0.9 var(--display);margin:0;font-variant-numeric:tabular-nums}
+.count-label{margin:6px 0 0;font-size:18px;font-weight:700}
+.status{margin:6px 0 0;color:var(--muted);font-size:16px;max-width:34ch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px 18px}
+.card h2{font:400 22px/1.25 var(--display);margin:0 0 16px;text-wrap:balance;outline:none}
+.moods{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.mood{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 2px 10px;background:var(--bg);border:1.5px solid var(--line);border-radius:16px;color:var(--ink);font:500 12px var(--body);cursor:pointer;transition:transform .15s,border-color .15s}
+.mood .face{font-size:30px;line-height:1}
+.mood:hover{transform:translateY(-3px);border-color:var(--accent)}
+.mood[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--accent)}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.today{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-weight:500;color:var(--muted)}
+.today .face{font-size:28px}
+.quote{margin:0 0 18px;padding:2px 0 2px 16px;border-left:4px solid var(--flame);font:400 20px/1.4 var(--display);text-wrap:pretty}
+.note-label{display:block;font-weight:700;font-size:16px;margin:0 0 8px}
+textarea{display:block;width:100%;min-height:104px;resize:vertical;padding:12px;font:400 16px/1.45 var(--body);color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:14px}
+.btn{display:block;width:100%;min-height:48px;margin:0 0 14px;border:0;border-radius:14px;background:var(--accent);color:#fff;font:inherit;font-weight:700;font-size:16px;cursor:pointer}
+.btn:focus-visible{outline:3px solid var(--flame);outline-offset:2px}
+.saved{margin:6px 0 10px;font-size:14px;color:var(--muted)}
+.hint{margin:0 0 6px;color:var(--muted);font-size:16px}
+.link{background:none;border:0;padding:6px 0;color:var(--accent);font:700 15px var(--body);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.history{display:flex;flex-direction:column;gap:10px}
+.history h2{font:400 20px var(--display);margin:0 0 2px}
+.entry{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.entry-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.entry-date{font-weight:700;font-size:15px}
+.entry-mood{font-size:15px;color:var(--muted)}
+.entry-note{margin:8px 0 4px;white-space:pre-wrap;overflow-wrap:anywhere}
+.entry .link{font-size:14px;color:var(--muted)}
+.privacy{margin:0;font-size:14px;color:var(--muted)}
+.tools{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:4px}
+.footer{display:flex;flex-direction:column;gap:2px}
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <span class="brand">Steady</span>
+    <span class="best" id="best">Best: 0</span>
+  </header>
+
+  <section class="hero" aria-label="Your streak">
+    <div class="streak-row">
+      <div class="flame-wrap off" id="flameWrap">
+        <svg class="flame" viewBox="0 0 64 80" aria-hidden="true">
+          <defs>
+            <linearGradient id="fg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ffc247"/>
+              <stop offset="1" stop-color="#ff6a3d"/>
+            </linearGradient>
+          </defs>
+          <path d="M32 2C37 17 53 27 53 50a21 21 0 0 1-42 0c0-11 5-17 9-23 1 6 4 9 8 10-3-15-1-25 4-35z" fill="url(#fg)"/>
+          <path d="M32 41c2 8 11 11 11 19a11 11 0 0 1-22 0c0-6 5-8 7-14 1 3 3 4 4-5z" fill="#fff3c4" opacity=".92"/>
+        </svg>
+      </div>
+      <p class="count" id="count">0</p>
+    </div>
+    <p class="count-label">day streak</p>
+    <p class="status" id="status" aria-live="polite"></p>
+  </section>
+
+  <section class="card" id="panel"></section>
+
+  <section class="history" id="history" hidden></section>
+
+  <footer class="footer">
+    <p class="privacy">Saved only on this device. Nothing is sent anywhere. Tip: add this page to your Home Screen (Share, then Add to Home Screen) so it's one tap each day.</p>
+    <div class="tools">
+      <button class="link" type="button" id="backup">Download my entries</button>
+      <button class="link" type="button" id="restore">Restore from a backup</button>
+      <button class="link" type="button" id="clearAll">Clear all my data</button>
+      <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+    </div>
+    <p class="privacy" id="toolMsg" aria-live="polite"></p>
+  </footer>
+</main>
+
+<script>
+/*
+  Steady: a private daily mood check-in, journal note and streak.
+
+  How it works:
+  1. Everything lives in one object saved in localStorage (the browser's own storage on this device):
+       last    = the date of the last check-in, like "2026-12-17"
+       streak  = how many days in a row
+       best    = the longest streak so far
+       mood    = today's mood (1 to 5)
+       quote   = today's quote
+       entries = every day's mood and private note, like { "2026-12-17": { mood: 4, note: "..." } }
+  2. Checking in:
+       - same day again     -> streak stays the same (only the mood changes)
+       - last was yesterday -> streak + 1
+       - anything older     -> streak starts over at 1
+  3. The note saves automatically as you type, so nothing is lost.
+  4. To test streaks without waiting days, add ?today=2026-12-18 to the address.
+*/
+(function () {
+  const MOODS = [
+    { v: 1, face: '😞', label: 'Rough' },
+    { v: 2, face: '😕', label: 'Low' },
+    { v: 3, face: '😐', label: 'Okay' },
+    { v: 4, face: '🙂', label: 'Good' },
+    { v: 5, face: '😄', label: 'Great' }
+  ];
+
+  const QUOTES = {
+    low: [
+      'A hard day is not a hard life. You showed up, and that counts.',
+      'You don\u2019t have to feel okay to keep going. Small steps still move you forward.',
+      'This feeling is real, and it is not forever.',
+      'Being disappointed means you cared. That says something good about you.',
+      'One setback is a chapter, not the whole story.',
+      'Rest is allowed. Checking in is enough for today.'
+    ],
+    mid: [
+      'Steady days build strong habits. Showing up today is a win.',
+      'Not every day needs to be amazing. Okay is a good place to be.',
+      'You\u2019re building something by showing up, one day at a time.',
+      'Small and consistent beats big and rare.'
+    ],
+    high: [
+      'Hold on to this feeling. You earned it.',
+      'Look at you, showing up on a good day too. That\u2019s how streaks grow.',
+      'Good days are worth noticing. Soak this one in.',
+      'Your effort is adding up, even when you can\u2019t see it.'
+    ]
+  };
+
+  const KEY = 'steady-checkin-v1';
+  let memory = null;   // backup if the browser blocks storage
+  let editing = false; // true after tapping "Change today's answer"
+
+  /* ---------- dates (always the device's local date) ---------- */
+  const params = new URLSearchParams(location.search);
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function dateStr(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function getToday() {
+    const test = params.get('today'); // testing only
+    if (test && /^\d{4}-\d{2}-\d{2}$/.test(test)) return test;
+    return dateStr(new Date());
+  }
+  function dayBefore(s) {
+    const p = s.split('-').map(Number);
+    return dateStr(new Date(p[0], p[1] - 1, p[2] - 1));
+  }
+  function prettyDate(s) {
+    const p = s.split('-').map(Number);
+    return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  }
+
+  /* ---------- saving and loading ---------- */
+  function blank() { return { last: null, streak: 0, best: 0, mood: null, quote: null, entries: {} }; }
+  function load() {
+    let s = null;
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) s = JSON.parse(raw);
+    } catch (e) { /* storage blocked: fall through */ }
+    s = s || memory || blank();
+    if (!s.entries) s.entries = {}; // older saves had no entries
+    return s;
+  }
+  function save(s) {
+    memory = s;
+    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* ignore */ }
+  }
+
+  /* ---------- quotes ---------- */
+  function pickQuote(mood) {
+    const group = mood <= 2 ? 'low' : (mood === 3 ? 'mid' : 'high');
+    const list = QUOTES[group];
+    return list[Math.floor(Math.random() * list.length)];
+  }
+
+  /* ---------- the check-in itself ---------- */
+  function checkIn(mood) {
+    const s = load();
+    const today = getToday();
+    let grew = false;
+
+    if (s.last === today) {
+      // Already checked in today: only the mood changes, the streak does not.
+      s.mood = mood;
+    } else {
+      s.streak = (s.last === dayBefore(today)) ? s.streak + 1 : 1;
+      s.last = today;
+      s.mood = mood;
+      grew = true;
+    }
+    s.quote = pickQuote(mood);
+    s.best = Math.max(s.best, s.streak);
+
+    const old = s.entries[today];
+    s.entries[today] = { mood: mood, note: old ? old.note : '' }; // keep the note if there is one
+    save(s);
+    editing = false;
+    render({ pop: grew, focus: true });
+  }
+
+  /* ---------- helper: a button that needs two taps ---------- */
+  function twoStep(btn, firstLabel, action) {
+    const original = btn.textContent;
+    let armed = false, timer;
+    btn.addEventListener('click', function () {
+      if (!armed) {
+        armed = true;
+        btn.textContent = firstLabel;
+        timer = setTimeout(function () { armed = false; btn.textContent = original; }, 4000);
+      } else {
+        clearTimeout(timer);
+        armed = false;
+        btn.textContent = original;
+        action();
+      }
+    });
+  }
+
+  /* ---------- drawing the page ---------- */
+  const panel = document.getElementById('panel');
+  const historyBox = document.getElementById('history');
+  const countEl = document.getElementById('count');
+  const bestEl = document.getElementById('best');
+  const statusEl = document.getElementById('status');
+  const flame = document.getElementById('flameWrap');
+
+  function moodByValue(v) { return MOODS.filter(function (m) { return m.v === v; })[0]; }
+
+  function showPicker(s, doneToday) {
+    panel.innerHTML = '';
+    const h = document.createElement('h2');
+    h.id = 'q'; h.tabIndex = -1;
+    h.textContent = doneToday ? 'Change how you feel today' : 'How are you feeling today?';
+    panel.appendChild(h);
+
+    const row = document.createElement('div');
+    row.className = 'moods';
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-labelledby', 'q');
+    MOODS.forEach(function (m) {
+      const b = document.createElement('button');
+      b.className = 'mood';
+      b.type = 'button';
+      b.setAttribute('aria-label', m.label);
+      b.setAttribute('aria-pressed', String(doneToday && s.mood === m.v));
+      b.innerHTML = '<span class="face">' + m.face + '</span><span>' + m.label + '</span>';
+      b.addEventListener('click', function () { checkIn(m.v); });
+      row.appendChild(b);
+    });
+    panel.appendChild(row);
+  }
+
+  function showDone(s) {
+    const m = moodByValue(s.mood);
+    const today = getToday();
+    panel.innerHTML = '';
+
+    const h = document.createElement('h2');
+    h.tabIndex = -1;
+    h.textContent = 'You checked in today';
+    panel.appendChild(h);
+
+    const mood = document.createElement('p');
+    mood.className = 'today';
+    mood.innerHTML = '<span class="face">' + m.face + '</span><span>Feeling ' + m.label.toLowerCase() + '</span>';
+    panel.appendChild(mood);
+
+    const q = document.createElement('blockquote');
+    q.className = 'quote';
+    q.textContent = s.quote;
+    panel.appendChild(q);
+
+    // The private note: saves automatically on this device as you type.
+    const label = document.createElement('label');
+    label.className = 'note-label';
+    label.htmlFor = 'note';
+    label.textContent = 'Anything on your mind? Only you can see this.';
+    panel.appendChild(label);
+
+    const box = document.createElement('textarea');
+    box.id = 'note';
+    box.maxLength = 2000;
+    box.value = (s.entries[today] && s.entries[today].note) || '';
+    panel.appendChild(box);
+
+    const saved = document.createElement('p');
+    saved.className = 'saved';
+    saved.textContent = 'Optional. Saves automatically on this device.';
+    panel.appendChild(saved);
+
+    function saveNote() {
+      const st = load();
+      const entry = st.entries[today] || { mood: st.mood, note: '' };
+      entry.note = box.value;
+      st.entries[today] = entry;
+      save(st);
+      renderHistory(st);
+    }
+    box.addEventListener('input', function () {
+      saveNote();
+      saved.textContent = 'Saved on this device.';
+    });
+
+    // A visible Save button, so it's clear the entry was kept.
+    const saveBtn = document.createElement('button');
+    saveBtn.className = 'btn';
+    saveBtn.type = 'button';
+    saveBtn.textContent = 'Save entry';
+    saveBtn.addEventListener('click', function () {
+      saveNote();
+      saveBtn.textContent = 'Saved \u2713';
+      saved.textContent = 'Saved. It\u2019s in Your entries below.';
+      setTimeout(function () { saveBtn.textContent = 'Save entry'; }, 2000);
+    });
+    panel.appendChild(saveBtn);
+
+    const hint = document.createElement('p');
+    hint.className = 'hint';
+    hint.textContent = 'See you tomorrow. Open this same page on this same phone to keep your streak going.';
+    panel.appendChild(hint);
+
+    const change = document.createElement('button');
+    change.className = 'link';
+    change.type = 'button';
+    change.textContent = 'Change today\u2019s mood';
+    change.addEventListener('click', function () { editing = true; render({ focus: true }); });
+    panel.appendChild(change);
+  }
+
+  function renderHistory(s) {
+    const today = getToday();
+    const dates = Object.keys(s.entries).sort().reverse();
+    historyBox.innerHTML = '';
+    historyBox.hidden = false;
+
+    const h = document.createElement('h2');
+    h.textContent = 'Your entries';
+    historyBox.appendChild(h);
+
+    if (!dates.length) {
+      const empty = document.createElement('p');
+      empty.className = 'privacy';
+      empty.textContent = 'Nothing here yet. After you check in, each day\u2019s mood and note will show up here.';
+      historyBox.appendChild(empty);
+      return;
+    }
+
+    dates.forEach(function (d) {
+      const e = s.entries[d];
+      const m = moodByValue(e.mood) || MOODS[2];
+      const item = document.createElement('article');
+      item.className = 'entry';
+
+      const head = document.createElement('div');
+      head.className = 'entry-head';
+      const date = document.createElement('span');
+      date.className = 'entry-date';
+      date.textContent = (d === today ? 'Today \u00b7 ' : '') + prettyDate(d);
+      const mo = document.createElement('span');
+      mo.className = 'entry-mood';
+      mo.textContent = m.face + ' ' + m.label;
+      head.appendChild(date);
+      head.appendChild(mo);
+      item.appendChild(head);
+
+      if (e.note) {
+        const n = document.createElement('p');
+        n.className = 'entry-note';
+        n.textContent = e.note;
+        item.appendChild(n);
+      }
+
+      if (d === today) { historyBox.appendChild(item); return; } // today's note is edited above
+      const del = document.createElement('button');
+      del.className = 'link';
+      del.type = 'button';
+      del.textContent = 'Delete';
+      twoStep(del, 'Tap again to delete', function () {
+        const st = load();
+        delete st.entries[d];
+        save(st);
+        renderHistory(st);
+      });
+      item.appendChild(del);
+      historyBox.appendChild(item);
+    });
+  }
+
+  function render(opts) {
+    opts = opts || {};
+    const s = load();
+    const today = getToday();
+    const yesterday = dayBefore(today);
+    const doneToday = s.last === today;
+    const alive = doneToday || s.last === yesterday; // a missed day breaks the streak
+    const streak = alive ? s.streak : 0;
+
+    countEl.textContent = streak;
+    bestEl.textContent = 'Best: ' + s.best;
+    flame.classList.toggle('off', streak === 0);
+
+    if (opts.pop) {
+      flame.classList.remove('pop');
+      void flame.offsetWidth; // restart the animation
+      flame.classList.add('pop');
+    }
+
+    if (doneToday) statusEl.textContent = 'You checked in today. Nice work.';
+    else if (s.last === yesterday) statusEl.textContent = 'Check in today to keep your streak going.';
+    else if (s.last === null) statusEl.textContent = 'Check in to start your streak.';
+    else statusEl.textContent = 'Your last streak ended, and that\u2019s okay. Check in to start a new one.';
+
+    if (doneToday && !editing) showDone(s);
+    else showPicker(s, doneToday);
+    renderHistory(s);
+
+    if (opts.focus) {
+      const h = panel.querySelector('h2');
+      if (h) h.focus();
+    }
+  }
+
+  // "Clear all my data" needs two taps so it can't happen by accident.
+  twoStep(document.getElementById('clearAll'), 'Tap again to erase everything', function () {
+    memory = null;
+    editing = false;
+    try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+    render({ focus: false });
+  });
+
+  // Backup: save a copy of everything as a file on the phone (nothing is uploaded).
+  const toolMsg = document.getElementById('toolMsg');
+  document.getElementById('backup').addEventListener('click', function () {
+    const data = JSON.stringify(load(), null, 2);
+    const blob = new Blob([data], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'steady-backup-' + getToday() + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    toolMsg.textContent = 'Backup downloaded. It is plain text, so keep the file somewhere private.';
+  });
+
+  // Restore: read a backup file and merge it in. Existing entries are kept;
+  // the backup fills in any days that are missing.
+  const fileInput = document.getElementById('restoreFile');
+  document.getElementById('restore').addEventListener('click', function () { fileInput.click(); });
+  fileInput.addEventListener('change', function () {
+    const f = fileInput.files && fileInput.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = function () {
+      try {
+        const b = JSON.parse(reader.result);
+        if (!b || typeof b !== 'object' || typeof b.entries !== 'object' || b.entries === null) throw new Error('bad');
+        const cur = load();
+        const merged = cur;
+        let added = 0;
+        Object.keys(b.entries).forEach(function (d) {
+          const e = b.entries[d];
+          if (/^\d{4}-\d{2}-\d{2}$/.test(d) && e && typeof e === 'object' && !merged.entries[d]) {
+            merged.entries[d] = { mood: Number(e.mood) || 3, note: typeof e.note === 'string' ? e.note.slice(0, 2000) : '' };
+            added++;
+          }
+        });
+        // Use the streak from whichever copy checked in most recently.
+        if (typeof b.last === 'string' && (!cur.last || b.last > cur.last)) {
+          merged.last = b.last;
+          merged.streak = Number(b.streak) || 0;
+          merged.mood = Number(b.mood) || merged.mood;
+          merged.quote = typeof b.quote === 'string' ? b.quote : merged.quote;
+        }
+        merged.best = Math.max(Number(cur.best) || 0, Number(b.best) || 0);
+        save(merged);
+        editing = false;
+        render({ focus: false });
+        toolMsg.textContent = 'Backup restored. ' + added + ' day' + (added === 1 ? '' : 's') + ' added.';
+      } catch (err) {
+        toolMsg.textContent = 'That file doesn\u2019t look like a Steady backup, so nothing was changed.';
+      }
+      fileInput.value = '';
+    };
+    reader.readAsText(f);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
