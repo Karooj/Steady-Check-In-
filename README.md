@@ -84,7 +84,7 @@ flowchart LR
 
 ## 6. Demo
 
-**Screen recording:** a full walk-through of the app on my phone, from picking a mood to saving a private note and seeing the streak and past entries. [Watch the recording](screenshots/demo-walkthrough.mov)
+**Screen recording:** a full walk-through of the app on my phone, from picking a mood to saving a private note and seeing the streak and past entries. 
 
 **Checked in with a private note:** the streak counter, a mood, a positive quote, and a note that only shows on my device.
 
