@@ -81,3 +81,11 @@ flowchart LR
 - If the last check-in was yesterday, the streak goes up by 1.
 - If the last check-in was earlier than yesterday, the streak starts over at 1.
 - The best streak is saved so it never goes down.
+
+## 6. Demo
+
+**Screen recording:** a full walk-through of the app on my phone, from picking a mood to saving a private note and seeing the streak and past entries. [Watch the recording](screenshots/demo-walkthrough.mov)
+
+**Checked in with a private note:** the streak counter, a mood, a positive quote, and a note that only shows on my device.
+
+<img src="screenshots/checked-in-with-note.png" alt="Steady app after a check-in, showing a 1 day streak, a positive quote and a private note" width="300">
