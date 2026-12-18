@@ -1,4 +1,5 @@
 # Daily Check-In: A Private Mental Health Journal with Streaks
+**Try it:** [https://karooj.github.io/Steady-Check-In-/](https://karooj.github.io/Steady-Check-In-/)
 
 A web app for a quick daily mood check-in with a positive quote and a streak counter, built to keep a mental health habit going the same way streaks kept me going with steps and the gym. Everything stays private on my own device.
 
